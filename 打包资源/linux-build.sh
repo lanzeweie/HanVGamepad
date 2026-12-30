@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# HanVGamepad Linux unified packaging entry point (aligned with 打包资源/PACKAGING.md)
-# Single upstream: 打包资源/dist/<rid>/HanVGamepad/
-# Final artifacts: 打包资源/dist/packages/
+# HanVGamepad Linux 统一打包入口（与 打包资源/PACKAGING.md 规范对齐）
+# 单一上游目录：打包资源/dist/<rid>/HanVGamepad/
+# 最终产物目录：打包资源/dist/packages/
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -21,7 +21,7 @@ ICONS_HICOLOR_DIR="$PACKAGING_DIR/icons/hicolor"
 ICON_SIZES=(16 22 24 32 36 48 64 72 96 128 192 256 512)
 BUILD_DATE="$(date +%Y-%m-%d)"
 
-# Defaults
+# 默认参数
 VERSION_ARG=""
 DO_CLEAN=0
 SKIP_WEB=0
@@ -33,7 +33,7 @@ RID="linux-x64"
 INCLUDE_SYMBOLS=0
 INTERACTIVE=0
 
-# Detected toolchain
+# 检测到的工具链
 DOTNET_BIN=""
 
 log() {
@@ -41,39 +41,39 @@ log() {
 }
 
 warn() {
-    printf '[linux-build] WARNING: %s\n' "$*" >&2
+    printf '[linux-build] 警告: %s\n' "$*" >&2
 }
 
 die() {
-    printf '[linux-build] ERROR: %s\n' "$*" >&2
+    printf '[linux-build] 错误: %s\n' "$*" >&2
     exit 1
 }
 
 usage() {
     cat <<'EOF'
-Usage: ./打包资源/linux-build.sh [OPTIONS]
+用法: ./打包资源/linux-build.sh [选项]
 
-Build HanVGamepad for Linux using a single shared .NET 10 runtime upstream
-directory (打包资源/dist/<rid>/HanVGamepad/) and package into portable tar.gz,
-RPM, and/or DEB under 打包资源/dist/packages/.
+使用单一共享的 .NET 10 运行时上游目录（打包资源/dist/<rid>/HanVGamepad/）构建
+HanVGamepad Linux 版，并在 打包资源/dist/packages/ 下生成便携版 tar.gz、RPM
+和/或 DEB 安装包。
 
-When invoked with no arguments on an interactive TTY, runs an interactive
-configuration wizard. Passing any option runs non-interactively (CI mode).
+在交互式终端中无参数运行时将启动交互式配置向导；传入任意参数则自动进入
+非交互式构建（CI 模式）。
 
-Options:
-  --version <x.y.z>   Write version back to Desktop & Cli .csproj (SSOT) before build.
-                      Fails immediately if combined with --skip-publish and mismatched.
-  --clean             Safely remove 打包资源/dist/ before building.
-  --skip-web          Skip web-client build and reuse src/desktop/wwwroot.
-  --skip-publish      Skip dotnet publish and reuse 打包资源/dist/<rid>/HanVGamepad/.
-  --no-portable       Skip generating portable .tar.gz archive.
-  --rpm               Build .rpm package via rpmbuild.
-  --deb               Build .deb package via dpkg-deb.
-  --rid <rid>         Target runtime identifier: linux-x64 (default) or linux-arm64.
-  --include-symbols   Keep .pdb debug symbol files in output.
-  -h, --help          Show this help message and exit.
+选项:
+  --version <x.y.z>   构建前将版本号写回 Desktop 与 Cli 的 .csproj（单一真相源）。
+                      若与 --skip-publish 同用且与当前版本不一致，将立即报错退出。
+  --clean             构建前安全清理 打包资源/dist/ 目录。
+  --skip-web          跳过前端 web-client 构建，直接复用 src/desktop/wwwroot。
+  --skip-publish      跳过 dotnet publish，直接复用 打包资源/dist/<rid>/HanVGamepad/。
+  --no-portable       跳过生成便携版 .tar.gz 压缩包。
+  --rpm               使用 rpmbuild 构建 .rpm 安装包。
+  --deb               使用 dpkg-deb 构建 .deb 安装包。
+  --rid <rid>         目标运行时标识：linux-x64（默认）或 linux-arm64。
+  --include-symbols   在输出产物中保留 .pdb 调试符号文件。
+  -h, --help          显示此帮助信息并退出。
 
-Examples:
+示例:
   ./打包资源/linux-build.sh
   ./打包资源/linux-build.sh --clean --rpm --deb
   ./打包资源/linux-build.sh --version 1.1.0 --rpm --deb
@@ -90,7 +90,7 @@ parse_args() {
     while [ "$#" -gt 0 ]; do
         case "$1" in
             --version)
-                [ "$#" -ge 2 ] || die "--version requires an argument (e.g. 1.2.0)"
+                [ "$#" -ge 2 ] || die "--version 需要提供一个参数（例如 1.2.0）"
                 VERSION_ARG="$2"
                 shift
                 ;;
@@ -113,7 +113,7 @@ parse_args() {
                 DO_DEB=1
                 ;;
             --rid)
-                [ "$#" -ge 2 ] || die "--rid requires an argument (linux-x64 or linux-arm64)"
+                [ "$#" -ge 2 ] || die "--rid 需要提供一个参数（linux-x64 或 linux-arm64）"
                 RID="$2"
                 shift
                 ;;
@@ -125,7 +125,7 @@ parse_args() {
                 exit 0
                 ;;
             *)
-                die "Unknown option: $1 (try --help)"
+                die "未知选项: $1（可使用 --help 查看帮助）"
                 ;;
         esac
         shift
@@ -135,14 +135,14 @@ parse_args() {
 validate_rid() {
     case "$RID" in
         linux-x64|linux-arm64) ;;
-        *) die "Unsupported --rid '$RID'. Expected 'linux-x64' or 'linux-arm64'." ;;
+        *) die "不支持的 --rid '$RID'，仅支持 'linux-x64' 或 'linux-arm64'。" ;;
     esac
 }
 
 validate_version_format() {
     local v="$1"
     if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-        die "Invalid version format '$v'. Expected three-part semver like 1.0.0."
+        die "版本号格式无效：'$v'。期望三段式语义化版本号，例如 1.0.0。"
     fi
 }
 
@@ -201,19 +201,19 @@ with open(path, "w", encoding="utf-8", newline="") as f:
     f.write(("\ufeff" if has_bom else "") + content)
 PYEOF
 
-    # Re-read and verify
+    # 复读并校验写回结果
     local rv ra rf
     rv="$(read_csproj_tag "$csproj" "Version")"
     ra="$(read_csproj_tag "$csproj" "AssemblyVersion")"
     rf="$(read_csproj_tag "$csproj" "FileVersion")"
     if [ "$rv" != "$ver3" ] || [ "$ra" != "$ver4" ] || [ "$rf" != "$ver4" ]; then
-        die "Version write-back verification failed for $csproj (got Version='$rv', AssemblyVersion='$ra', FileVersion='$rf')"
+        die "$csproj 版本号写回校验失败（读取到 Version='$rv', AssemblyVersion='$ra', FileVersion='$rf'）"
     fi
 }
 
 prompt_yn() {
     local prompt="$1"
-    local default="$2" # y or n
+    local default="$2" # y 或 n
     local reply=""
     if [ "$default" = "y" ]; then
         read -r -p "$prompt [Y/n]: " reply
@@ -231,73 +231,73 @@ prompt_yn() {
 run_interactive_wizard() {
     local current_ver
     current_ver="$(read_csproj_tag "$DESKTOP_CSPROJ" "Version")"
-    [ -n "$current_ver" ] || die "Could not read <Version> from $DESKTOP_CSPROJ"
+    [ -n "$current_ver" ] || die "无法从 $DESKTOP_CSPROJ 读取 <Version>"
 
-    printf '\n=== HanVGamepad Linux Build Wizard ===\n'
-    printf 'Current SSOT version: %s\n\n' "$current_ver"
+    printf '\n=== HanVGamepad Linux 构建向导 ===\n'
+    printf '当前单一真相源 (SSOT) 版本：%s\n\n' "$current_ver"
 
     local input_ver=""
-    read -r -p "Target version (Enter to keep $current_ver): " input_ver
+    read -r -p "目标版本号（直接回车保持 $current_ver）: " input_ver
     if [ -n "$input_ver" ]; then
         validate_version_format "$input_ver"
         VERSION_ARG="$input_ver"
     fi
 
-    if prompt_yn "Clean 打包资源/dist/ before building?" "n"; then
+    if prompt_yn "构建前是否清理 打包资源/dist/ 目录?" "n"; then
         DO_CLEAN=1
     fi
-    if prompt_yn "Rebuild web-client frontend?" "y"; then
+    if prompt_yn "是否重新构建 web-client 前端?" "y"; then
         SKIP_WEB=0
     else
         SKIP_WEB=1
     fi
-    if prompt_yn "Run dotnet publish (GUI + CLI shared runtime)?" "y"; then
+    if prompt_yn "是否执行 dotnet publish（GUI + CLI 共享运行时）?" "y"; then
         SKIP_PUBLISH=0
     else
         SKIP_PUBLISH=1
     fi
-    if prompt_yn "Build portable .tar.gz?" "y"; then
+    if prompt_yn "是否生成便携版 .tar.gz?" "y"; then
         DO_PORTABLE=1
     else
         DO_PORTABLE=0
     fi
-    if prompt_yn "Build .rpm package?" "y"; then
+    if prompt_yn "是否生成 .rpm 安装包?" "y"; then
         DO_RPM=1
     else
         DO_RPM=0
     fi
-    if prompt_yn "Build .deb package?" "y"; then
+    if prompt_yn "是否生成 .deb 安装包?" "y"; then
         DO_DEB=1
     else
         DO_DEB=0
     fi
 
-    printf '\n--- Configuration Summary ---\n'
-    printf '  Version:         %s\n' "${VERSION_ARG:-$current_ver}"
-    printf '  RID:             %s\n' "$RID"
-    printf '  Clean dist/:     %s\n' "$([ "$DO_CLEAN" -eq 1 ] && echo yes || echo no)"
-    printf '  Build web:       %s\n' "$([ "$SKIP_WEB" -eq 0 ] && echo yes || echo skip)"
-    printf '  dotnet publish:  %s\n' "$([ "$SKIP_PUBLISH" -eq 0 ] && echo yes || echo skip)"
-    printf '  Portable tar.gz: %s\n' "$([ "$DO_PORTABLE" -eq 1 ] && echo yes || echo no)"
-    printf '  RPM package:     %s\n' "$([ "$DO_RPM" -eq 1 ] && echo yes || echo no)"
-    printf '  DEB package:     %s\n' "$([ "$DO_DEB" -eq 1 ] && echo yes || echo no)"
-    printf '  Include symbols: %s\n' "$([ "$INCLUDE_SYMBOLS" -eq 1 ] && echo yes || echo no)"
-    printf '-----------------------------\n'
+    printf '\n%s\n' '--- 构建配置摘要 ---'
+    printf '  目标版本:        %s\n' "${VERSION_ARG:-$current_ver}"
+    printf '  目标架构 (RID):  %s\n' "$RID"
+    printf '  清理 dist/:      %s\n' "$([ "$DO_CLEAN" -eq 1 ] && echo 是 || echo 否)"
+    printf '  构建前端:        %s\n' "$([ "$SKIP_WEB" -eq 0 ] && echo 是 || echo 跳过)"
+    printf '  dotnet publish:  %s\n' "$([ "$SKIP_PUBLISH" -eq 0 ] && echo 是 || echo 跳过)"
+    printf '  便携版 tar.gz:   %s\n' "$([ "$DO_PORTABLE" -eq 1 ] && echo 是 || echo 否)"
+    printf '  RPM 安装包:      %s\n' "$([ "$DO_RPM" -eq 1 ] && echo 是 || echo 否)"
+    printf '  DEB 安装包:      %s\n' "$([ "$DO_DEB" -eq 1 ] && echo 是 || echo 否)"
+    printf '  保留调试符号:    %s\n' "$([ "$INCLUDE_SYMBOLS" -eq 1 ] && echo 是 || echo 否)"
+    printf '%s\n' '--------------------'
 
-    if ! prompt_yn "Proceed with build?" "y"; then
-        log "Aborted by user."
+    if ! prompt_yn "确认开始构建?" "y"; then
+        log "用户已取消构建。"
         exit 0
     fi
 }
 
-# Safety guard: only allow deleting paths strictly inside 打包资源/dist (or dist itself when explicitly allowed).
+# 安全防呆：仅允许删除严格位于 打包资源/dist 内的路径（或在显式允许时删除 dist 本身）。
 safe_rm_rf() {
     local target="$1"
     local allow_dist_root="${2:-0}"
 
-    [ -n "$target" ] || die "safe_rm_rf: empty target path"
-    [ "$target" != "/" ] || die "safe_rm_rf: refusing to remove /"
-    [ ! -L "$target" ] || die "safe_rm_rf: refusing to remove symlink: $target"
+    [ -n "$target" ] || die "safe_rm_rf: 目标路径为空"
+    [ "$target" != "/" ] || die "safe_rm_rf: 拒绝删除根目录 /"
+    [ ! -L "$target" ] || die "safe_rm_rf: 拒绝删除符号链接: $target"
 
     local dist_real target_real
     dist_real="$(realpath -m "$DIST_DIR")"
@@ -312,11 +312,11 @@ safe_rm_rf() {
 
     case "$target_real" in
         "$dist_real"/*)
-            # Ensure no symlink component sits between dist_real and target_real
+            # 确保 dist_real 与 target_real 之间没有任何符号链接组件
             local check="$target_real"
             while [ "$check" != "$dist_real" ] && [ "$check" != "/" ]; do
                 if [ -L "$check" ]; then
-                    die "safe_rm_rf: refusing to remove path containing symlink component: $check"
+                    die "safe_rm_rf: 路径中包含符号链接，拒绝删除: $check"
                 fi
                 check="$(dirname "$check")"
             done
@@ -325,7 +325,7 @@ safe_rm_rf() {
             fi
             ;;
         *)
-            die "safe_rm_rf: refusing to remove path outside $dist_real: $target_real"
+            die "safe_rm_rf: 拒绝删除超出 $dist_real 范围的路径: $target_real"
             ;;
     esac
 }
@@ -349,29 +349,29 @@ detect_dotnet() {
                 DOTNET_BIN="$cand"
                 export DOTNET_ROOT="$(dirname "$cand")"
                 export PATH="$DOTNET_ROOT:$PATH"
-                log "Using .NET SDK $ver at $DOTNET_BIN"
+                log "使用 .NET SDK $ver（路径: $DOTNET_BIN）"
                 return 0
             fi
         fi
     done
 
     cat >&2 <<'EOF'
-[linux-build] ERROR: Microsoft .NET 10 SDK was not found.
-Install it into an isolated user directory (avoids Fedora source-built glibc issues):
+[linux-build] 错误: 未检测到微软官方 .NET 10 SDK。
+请使用以下命令将其隔离安装到用户目录（避免 Fedora 源码编译版引发的 glibc 兼容问题）：
 
   mkdir -p "$HOME/.local/share/dotnet-10"
   curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --install-dir "$HOME/.local/share/dotnet-10"
 
-Then re-run this script.
+安装完成后重新运行本脚本。
 EOF
     exit 1
 }
 
 detect_toolchains() {
     if [ "$SKIP_WEB" -eq 0 ]; then
-        command -v node >/dev/null 2>&1 || die "node is required to build web-client (or pass --skip-web)"
-        command -v npm >/dev/null 2>&1 || die "npm is required to build web-client (or pass --skip-web)"
-        log "Using node $(node --version), npm $(npm --version)"
+        command -v node >/dev/null 2>&1 || die "构建 web-client 需要 node（或传入 --skip-web 跳过）"
+        command -v npm >/dev/null 2>&1 || die "构建 web-client 需要 npm（或传入 --skip-web 跳过）"
+        log "使用 node $(node --version)、npm $(npm --version)"
     fi
 
     if [ "$SKIP_PUBLISH" -eq 0 ]; then
@@ -383,10 +383,10 @@ detect_toolchains() {
             if [ -x "$HOME/.local/share/rpmbuild/usr/bin/rpmbuild" ]; then
                 export PATH="$HOME/.local/share/rpmbuild/usr/bin:$PATH"
             else
-                die "rpmbuild not found. Install rpm-build or unpack it into an isolated prefix."
+                die "未找到 rpmbuild，请安装 rpm-build 或将其解压至隔离目录。"
             fi
         fi
-        log "Using rpmbuild at $(command -v rpmbuild)"
+        log "使用 rpmbuild：$(command -v rpmbuild)"
     fi
 
     if [ "$DO_DEB" -eq 1 ]; then
@@ -394,31 +394,31 @@ detect_toolchains() {
             if [ -x "$HOME/.local/share/dpkg/usr/bin/dpkg-deb" ]; then
                 export PATH="$HOME/.local/share/dpkg/usr/bin:$PATH"
             else
-                die "dpkg-deb not found. Install dpkg or unpack it into an isolated prefix."
+                die "未找到 dpkg-deb，请安装 dpkg 或将其解压至隔离目录。"
             fi
         fi
-        log "Using dpkg-deb at $(command -v dpkg-deb)"
+        log "使用 dpkg-deb：$(command -v dpkg-deb)"
     fi
 
-    command -v python3 >/dev/null 2>&1 || die "python3 is required"
-    command -v realpath >/dev/null 2>&1 || die "realpath is required"
+    command -v python3 >/dev/null 2>&1 || die "缺少依赖工具：python3"
+    command -v realpath >/dev/null 2>&1 || die "缺少依赖工具：realpath"
 }
 
 resolve_version() {
-    [ -f "$DESKTOP_CSPROJ" ] || die "Missing $DESKTOP_CSPROJ"
-    [ -f "$CLI_CSPROJ" ] || die "Missing $CLI_CSPROJ"
+    [ -f "$DESKTOP_CSPROJ" ] || die "缺少文件: $DESKTOP_CSPROJ"
+    [ -f "$CLI_CSPROJ" ] || die "缺少文件: $CLI_CSPROJ"
 
     local current_ver
     current_ver="$(read_csproj_tag "$DESKTOP_CSPROJ" "Version")"
-    [ -n "$current_ver" ] || die "Could not read <Version> from $DESKTOP_CSPROJ"
+    [ -n "$current_ver" ] || die "无法从 $DESKTOP_CSPROJ 读取 <Version>"
 
     if [ -n "$VERSION_ARG" ]; then
         validate_version_format "$VERSION_ARG"
         if [ "$SKIP_PUBLISH" -eq 1 ] && [ "$VERSION_ARG" != "$current_ver" ]; then
-            die "--version '$VERSION_ARG' conflicts with current SSOT version '$current_ver' in $DESKTOP_CSPROJ while --skip-publish is set."
+            die "--version '$VERSION_ARG' 与 $DESKTOP_CSPROJ 当前单一真相源版本 '$current_ver' 不一致，且已指定 --skip-publish。"
         fi
         if [ "$SKIP_PUBLISH" -eq 0 ]; then
-            log "Updating SSOT version to $VERSION_ARG (4-part: ${VERSION_ARG}.0)..."
+            log "正在将单一真相源版本号更新为 $VERSION_ARG（四段式: ${VERSION_ARG}.0）..."
             write_csproj_version "$DESKTOP_CSPROJ" "$VERSION_ARG"
             write_csproj_version "$CLI_CSPROJ" "$VERSION_ARG"
         fi
@@ -427,12 +427,12 @@ resolve_version() {
         APP_VERSION="$current_ver"
     fi
 
-    log "Resolved version: $APP_VERSION (date: $BUILD_DATE)"
+    log "已确定构建版本：$APP_VERSION（构建日期：$BUILD_DATE）"
 }
 
 build_web_client() {
     if [ "$SKIP_WEB" -eq 0 ]; then
-        log "Building web-client frontend..."
+        log "正在构建 web-client 前端..."
         (
             cd "$WEB_DIR"
             if [ ! -d node_modules ]; then
@@ -445,17 +445,17 @@ build_web_client() {
             npm run build
         )
     else
-        log "Skipping web-client build (--skip-web)."
+        log "跳过 web-client 前端构建（--skip-web）。"
     fi
 
-    [ -f "$WWWROOT_DIR/index.html" ] || die "Missing $WWWROOT_DIR/index.html after web build step."
+    [ -f "$WWWROOT_DIR/index.html" ] || die "前端构建步骤后仍缺少 $WWWROOT_DIR/index.html。"
 }
 
 publish_single_upstream() {
     local stage_dir="$DIST_DIR/$RID/HanVGamepad"
 
     if [ "$SKIP_PUBLISH" -eq 0 ]; then
-        log "Publishing Desktop + CLI into shared runtime upstream: $stage_dir"
+        log "正在发布 Desktop + CLI 至共享运行时上游目录：$stage_dir"
         safe_rm_rf "$stage_dir"
         mkdir -p "$stage_dir"
 
@@ -472,20 +472,20 @@ publish_single_upstream() {
             publish_args+=(-p:DebugType=None -p:DebugSymbols=false)
         fi
 
-        # Step 1: Desktop GUI
+        # 第 1 步：发布桌面端 GUI
         "$DOTNET_BIN" publish "$DESKTOP_CSPROJ" "${publish_args[@]}" -o "$stage_dir"
 
-        # Step 2: CLI into the SAME directory to share the .NET 10 runtime
+        # 第 2 步：将 CLI 发布到同一目录，共享 .NET 10 运行时
         "$DOTNET_BIN" publish "$CLI_CSPROJ" "${publish_args[@]}" -o "$stage_dir"
 
-        # Copy licenses and README
+        # 复制许可协议与 README
         for f in LICENSE LICENSE-ORIGINAL README.md; do
             if [ -f "$ROOT_DIR/$f" ]; then
                 cp -f "$ROOT_DIR/$f" "$stage_dir/$f"
             fi
         done
 
-        # Copy Linux helper assets for portable users
+        # 为便携版用户复制 Linux 辅助配置资源
         mkdir -p "$stage_dir/share/linux"
         for f in 60-hanvgamepad.rules hanvgamepad.conf hanvgamepad.service hanvgamepad-firewalld.xml setup-uinput.sh; do
             if [ -f "$LINUX_ASSETS_DIR/$f" ]; then
@@ -494,7 +494,7 @@ publish_single_upstream() {
         done
         chmod 0755 "$stage_dir/share/linux/setup-uinput.sh"
 
-        # Copy fallback PNG icon
+        # 复制兜底 PNG 图标
         mkdir -p "$stage_dir/icons"
         if [ -f "$ICONS_HICOLOR_DIR/256x256/apps/HanVGamepad.png" ]; then
             cp -f "$ICONS_HICOLOR_DIR/256x256/apps/HanVGamepad.png" "$stage_dir/icons/HanVGamepad.png"
@@ -513,7 +513,7 @@ publish_single_upstream() {
             find "$stage_dir" -type f -name '*.pdb' -delete
         fi
     else
-        log "Skipping dotnet publish (--skip-publish); reusing $stage_dir"
+        log "跳过 dotnet publish（--skip-publish）；复用目录 $stage_dir"
     fi
 
     verify_upstream "$stage_dir"
@@ -521,27 +521,27 @@ publish_single_upstream() {
 
 verify_upstream() {
     local stage_dir="$1"
-    log "Verifying upstream directory: $stage_dir"
+    log "正在校验上游目录：$stage_dir"
 
-    [ -d "$stage_dir" ] || die "Upstream directory not found: $stage_dir"
-    [ -x "$stage_dir/HanVGamepad.Desktop" ] || die "Missing executable: $stage_dir/HanVGamepad.Desktop"
-    [ -x "$stage_dir/hanvgamepad" ] || die "Missing executable: $stage_dir/hanvgamepad"
-    [ -f "$stage_dir/wwwroot/index.html" ] || die "Missing frontend entry: $stage_dir/wwwroot/index.html"
+    [ -d "$stage_dir" ] || die "未找到上游目录：$stage_dir"
+    [ -x "$stage_dir/HanVGamepad.Desktop" ] || die "缺少可执行文件：$stage_dir/HanVGamepad.Desktop"
+    [ -x "$stage_dir/hanvgamepad" ] || die "缺少可执行文件：$stage_dir/hanvgamepad"
+    [ -f "$stage_dir/wwwroot/index.html" ] || die "缺少前端入口文件：$stage_dir/wwwroot/index.html"
 
-    # Reject accidental single-file self-extract output
+    # 拒绝误产出单文件自解压格式
     local dll_count
     dll_count="$(find "$stage_dir" -maxdepth 1 -type f -name '*.dll' | wc -l | tr -d ' ')"
     if [ "$dll_count" -lt 20 ]; then
-        die "Expected >= 20 DLL files in $stage_dir (directory-expanded publish), found $dll_count"
+        die "$stage_dir 中仅发现 $dll_count 个 DLL 文件（期望 >= 20 个目录展开式程序集）"
     fi
-    log "Upstream DLL count: $dll_count"
+    log "上游目录 DLL 数量：$dll_count"
 
-    # Reverse dirty-file check
+    # 反向检查：禁止运行态脏文件混入
     local dirty
     dirty="$(find "$stage_dir" -type f \( -name 'settings.json' -o -name 'layouts.json' -o -name 'server.log' -o -name '*.pid' \))"
     if [ -n "$dirty" ]; then
         printf '%s\n' "$dirty" >&2
-        die "Dirty runtime files detected inside upstream directory!"
+        die "上游目录中检测到运行态脏文件！"
     fi
 
     if [ "$INCLUDE_SYMBOLS" -eq 0 ]; then
@@ -549,20 +549,20 @@ verify_upstream() {
         pdbs="$(find "$stage_dir" -type f -name '*.pdb')"
         if [ -n "$pdbs" ]; then
             printf '%s\n' "$pdbs" >&2
-            die "Unexpected .pdb files found in upstream directory (use --include-symbols to keep them)."
+            die "上游目录中存在未清理的 .pdb 文件（如需保留请传入 --include-symbols）。"
         fi
     fi
 
-    # Verify hicolor icon set exists if we are going to build RPM/DEB
+    # 若需构建 RPM/DEB，校验 13 档 hicolor 图标集是否齐全
     if [ "$DO_RPM" -eq 1 ] || [ "$DO_DEB" -eq 1 ]; then
         local s
         for s in "${ICON_SIZES[@]}"; do
             [ -f "$ICONS_HICOLOR_DIR/${s}x${s}/apps/HanVGamepad.png" ] || \
-                die "Missing hicolor icon: $ICONS_HICOLOR_DIR/${s}x${s}/apps/HanVGamepad.png"
+                die "缺少 hicolor 图标：$ICONS_HICOLOR_DIR/${s}x${s}/apps/HanVGamepad.png"
         done
     fi
 
-    # Lightweight CLI smoke check on matching host architecture
+    # 在宿主机架构匹配时执行轻量 CLI 冒烟测试
     local host_arch target_match=0
     host_arch="$(uname -m)"
     if [ "$RID" = "linux-x64" ] && [ "$host_arch" = "x86_64" ]; then
@@ -572,21 +572,21 @@ verify_upstream() {
     fi
 
     if [ "$target_match" -eq 1 ] && [ "$SKIP_PUBLISH" -eq 0 ]; then
-        log "Running CLI smoke check..."
-        "$stage_dir/hanvgamepad" --help >/dev/null || die "CLI smoke test failed: hanvgamepad --help"
+        log "正在执行 CLI 冒烟检查..."
+        "$stage_dir/hanvgamepad" --help >/dev/null || die "CLI 冒烟测试失败：hanvgamepad --help"
         "$stage_dir/hanvgamepad" driver status >/dev/null 2>&1 || \
-            warn "hanvgamepad driver status returned non-zero (expected if uinput permissions are not yet configured)."
+            warn "hanvgamepad driver status 返回非零状态（若尚未配置 uinput 权限，此现象属于预期）。"
     fi
 }
 
 scan_glibc_baseline() {
     local stage_dir="$1"
     if ! command -v readelf >/dev/null 2>&1 || ! command -v file >/dev/null 2>&1; then
-        warn "readelf or file not found; skipping GLIBC baseline scan."
+        warn "未找到 readelf 或 file，跳过 GLIBC 基线扫描。"
         return 0
     fi
 
-    log "Scanning GLIBC_* symbol baseline across ELF binaries and .so libraries..."
+    log "正在扫描全部 ELF 可执行文件与 .so 动态库的 GLIBC_* 符号基线..."
     local report
     report="$(
         python3 - "$stage_dir" <<'PYEOF'
@@ -620,24 +620,24 @@ for root, _, files in os.walk(stage):
             max_by_ver.setdefault(v, os.path.relpath(path, stage))
 
 if not max_by_ver:
-    print("NO_GLIBC_FOUND")
+    print("未检测到 GLIBC 符号依赖")
     sys.exit(0)
 
 ordered = sorted(max_by_ver.keys(), key=ver_key)
-print("TOP10:")
+print("最高 10 个 GLIBC 版本：")
 for v in ordered[-10:]:
-    print(f"  GLIBC_{v}  (e.g. {max_by_ver[v]})")
+    print(f"  GLIBC_{v}  （示例：{max_by_ver[v]}）")
 highest = ordered[-1]
 hk = ver_key(highest)
-print(f"HIGHEST: GLIBC_{highest} ({max_by_ver[highest]})")
+print(f"最高符号版本：GLIBC_{highest}（{max_by_ver[highest]}）")
 if hk <= (2, 31, 0):
-    print("BASELINE: Ubuntu 20.04+ / Debian 11+ / Fedora 36+")
+    print("兼容基线：Ubuntu 20.04+ / Debian 11+ / Fedora 36+")
 elif hk <= (2, 35, 0):
-    print("BASELINE: Ubuntu 22.04+ / Debian 12+ / Fedora 38+")
+    print("兼容基线：Ubuntu 22.04+ / Debian 12+ / Fedora 38+")
 elif hk <= (2, 39, 0):
-    print("BASELINE: Ubuntu 24.04+ / Debian 13+ / Fedora 40+")
+    print("兼容基线：Ubuntu 24.04+ / Debian 13+ / Fedora 40+")
 else:
-    print(f"BASELINE: Requires glibc >= {highest} (verify target distro compatibility!)")
+    print(f"兼容基线：需要 glibc >= {highest}（请确认目标发行版兼容性！）")
 PYEOF
     )"
     printf '%s\n' "$report"
@@ -664,7 +664,7 @@ PYEOF
 build_portable_tarball() {
     local stage_dir="$1"
     local out_tar="$PACKAGES_DIR/HanVGamepad-${APP_VERSION}-${RID}-portable.tar.gz"
-    log "Building portable tarball: $out_tar"
+    log "正在生成便携版压缩包：$out_tar"
     mkdir -p "$PACKAGES_DIR"
     tar -C "$(dirname "$stage_dir")" -czf "$out_tar" "$(basename "$stage_dir")"
     ls -lh "$out_tar"
@@ -685,10 +685,10 @@ build_rpm_package() {
     local metainfo_out="$rpm_topdir/SOURCES/io.github.lanzeweie.hanvgamepad.metainfo.xml"
     local out_rpm="$PACKAGES_DIR/HanVGamepad-${APP_VERSION}-${RID}.rpm"
 
-    [ -f "$spec_in" ] || die "Missing RPM spec template: $spec_in"
-    [ -f "$metainfo_in" ] || die "Missing metainfo template: $metainfo_in"
+    [ -f "$spec_in" ] || die "缺少 RPM spec 模板：$spec_in"
+    [ -f "$metainfo_in" ] || die "缺少 metainfo 模板：$metainfo_in"
 
-    log "Building RPM package ($rpm_arch): $out_rpm"
+    log "正在构建 RPM 安装包 ($rpm_arch)：$out_rpm"
     safe_rm_rf "$rpm_topdir"
     mkdir -p "$rpm_topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS,TMP}
     mkdir -p "$PACKAGES_DIR"
@@ -721,15 +721,15 @@ build_rpm_package() {
 
     local built_rpm
     built_rpm="$(find "$rpm_topdir/RPMS" -type f -name '*.rpm' | head -n 1)"
-    [ -n "$built_rpm" ] || die "rpmbuild finished without producing an .rpm under $rpm_topdir/RPMS"
+    [ -n "$built_rpm" ] || die "rpmbuild 已完成，但在 $rpm_topdir/RPMS 下未找到生成的 .rpm 文件"
 
     cp -f "$built_rpm" "$out_rpm"
     ls -lh "$out_rpm"
 
     if command -v rpm >/dev/null 2>&1; then
-        log "RPM info (rpm -qip):"
+        log "RPM 包信息 (rpm -qip)："
         rpm -qip "$out_rpm"
-        log "RPM requires (rpm -qpR):"
+        log "RPM 包依赖 (rpm -qpR)："
         rpm -qpR "$out_rpm"
     fi
 }
@@ -747,17 +747,17 @@ build_deb_package() {
     local out_deb="$PACKAGES_DIR/HanVGamepad-${APP_VERSION}-${RID}.deb"
     local metainfo_in="$LINUX_ASSETS_DIR/io.github.lanzeweie.hanvgamepad.metainfo.xml"
 
-    log "Building DEB package ($deb_arch): $out_deb"
+    log "正在构建 DEB 安装包 ($deb_arch)：$out_deb"
     safe_rm_rf "$deb_work"
     mkdir -p "$deb_root/DEBIAN" "$PACKAGES_DIR"
 
-    # 1. Unified application tree
+    # 1. 统一应用安装目录树
     mkdir -p "$deb_root/opt/HanVGamepad"
     cp -a "$stage_dir/." "$deb_root/opt/HanVGamepad/"
     chmod 0755 "$deb_root/opt/HanVGamepad/HanVGamepad.Desktop"
     chmod 0755 "$deb_root/opt/HanVGamepad/hanvgamepad"
 
-    # 2. Entry wrappers
+    # 2. 入口包装脚本
     mkdir -p "$deb_root/usr/bin"
     cat > "$deb_root/usr/bin/HanVGamepad" <<'EOF'
 #!/bin/sh
@@ -771,7 +771,7 @@ exec /opt/HanVGamepad/hanvgamepad "$@"
 EOF
     chmod 0755 "$deb_root/usr/bin/hanvgamepad"
 
-    # 3. Desktop Entry and AppStream metadata
+    # 3. 桌面入口与 AppStream 元数据
     mkdir -p "$deb_root/usr/share/applications" "$deb_root/usr/share/metainfo"
     install -m 0644 "$LINUX_ASSETS_DIR/hanvgamepad.desktop" \
         "$deb_root/usr/share/applications/hanvgamepad.desktop"
@@ -781,7 +781,7 @@ EOF
         "@DATE@" "$BUILD_DATE"
     chmod 0644 "$deb_root/usr/share/metainfo/io.github.lanzeweie.hanvgamepad.metainfo.xml"
 
-    # 4. All 13 standard hicolor PNG icon sizes
+    # 4. 全部 13 档标准 hicolor PNG 图标
     local size
     for size in "${ICON_SIZES[@]}"; do
         mkdir -p "$deb_root/usr/share/icons/hicolor/${size}x${size}/apps"
@@ -789,14 +789,14 @@ EOF
             "$deb_root/usr/share/icons/hicolor/${size}x${size}/apps/HanVGamepad.png"
     done
 
-    # 5. udev rule and modules-load configuration
+    # 5. udev 规则与内核模块自动加载配置
     mkdir -p "$deb_root/usr/lib/udev/rules.d" "$deb_root/usr/lib/modules-load.d"
     install -m 0644 "$LINUX_ASSETS_DIR/60-hanvgamepad.rules" \
         "$deb_root/usr/lib/udev/rules.d/60-hanvgamepad.rules"
     install -m 0644 "$LINUX_ASSETS_DIR/hanvgamepad.conf" \
         "$deb_root/usr/lib/modules-load.d/hanvgamepad.conf"
 
-    # 6. License notices
+    # 6. 许可协议声明
     mkdir -p "$deb_root/usr/share/licenses/hanvgamepad"
     if [ -f "$stage_dir/LICENSE" ]; then
         install -m 0644 "$stage_dir/LICENSE" "$deb_root/usr/share/licenses/hanvgamepad/LICENSE"
@@ -805,7 +805,7 @@ EOF
         install -m 0644 "$stage_dir/LICENSE-ORIGINAL" "$deb_root/usr/share/licenses/hanvgamepad/LICENSE-ORIGINAL"
     fi
 
-    # 7. DEBIAN metadata
+    # 7. DEBIAN 包元数据
     local installed_size
     installed_size="$(du -sk --exclude=DEBIAN "$deb_root" | awk '{print $1}')"
 
@@ -876,7 +876,7 @@ EOF
     dpkg-deb --build --root-owner-group -Zxz "$deb_root" "$out_deb"
     ls -lh "$out_deb"
 
-    log "DEB info (dpkg-deb --info):"
+    log "DEB 包信息 (dpkg-deb --info)："
     dpkg-deb --info "$out_deb"
 }
 
@@ -892,7 +892,7 @@ main() {
     resolve_version
 
     if [ "$DO_CLEAN" -eq 1 ]; then
-        log "Cleaning $DIST_DIR ..."
+        log "正在清理 $DIST_DIR ..."
         safe_rm_rf "$DIST_DIR" 1
     fi
 
@@ -914,7 +914,7 @@ main() {
         build_deb_package "$stage_dir"
     fi
 
-    log "Build completed. Output directory: $PACKAGES_DIR"
+    log "构建完成，产物输出目录：$PACKAGES_DIR"
     ls -lh "$PACKAGES_DIR"
 }
 
