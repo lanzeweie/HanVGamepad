@@ -1,0 +1,175 @@
+Name:           hanvgamepad
+Version:        @VERSION@
+Release:        1%{?dist}
+Summary:        HanVGamepad — Turn any smartphone browser into a low-latency PC virtual gamepad
+Summary(zh_CN): HanVGamepad — 将智能手机浏览器变成低延迟 PC 虚拟手柄
+
+License:        PolyForm-Noncommercial-1.0.0
+URL:            https://github.com/lanzeweie/HanVGamepad
+BuildArch:      @ARCH@
+ExclusiveArch:  x86_64 aarch64
+
+# Self-contained .NET runtime bundles managed assemblies and native .so files.
+# Disable automatic provides/requires scanning so internal/bundled .so names
+# do not inject broken cross-distro dependencies.
+AutoReqProv:    no
+%define __find_provides %{nil}
+%define __find_requires %{nil}
+%define _build_id_links none
+%define debug_package %{nil}
+
+# Explicit runtime dependencies only (never build tools).
+Requires:       glibc
+Requires:       libstdc++
+Requires:       libgcc
+Requires:       zlib
+Requires:       openssl-libs
+Requires:       libicu
+Requires:       fontconfig
+Requires:       freetype
+Requires:       libX11
+Requires:       libICE
+Requires:       libSM
+Requires:       libXi
+Requires:       libXrandr
+Requires:       libXcursor
+Requires:       libXext
+Requires:       mesa-libGL
+Requires:       mesa-libEGL
+Requires:       systemd-udev
+Recommends:     google-noto-sans-cjk-vf-fonts
+
+%description
+HanVGamepad turns any smartphone browser into a responsive, low-latency
+virtual PC gamepad over your local network via Linux uinput.
+
+Key features:
+- Zero-install phone client: scan the QR code in iOS Safari, Android Chrome,
+  or any modern browser and start playing right away.
+- Low-latency transport: SignalR signaling + WebRTC DataChannel (< 30 ms LAN).
+- Multi-player slots: 4 default slots, expandable up to 16 virtual Xbox 360
+  controllers on Linux, with disconnect slot memory and password protection.
+- Customizable touch layout: drag buttons freely, tune stick/button
+  sensitivity, toggle fullscreen, and switch between Chinese, English, and
+  Arabic UI.
+- Desktop GUI & headless CLI: includes both HanVGamepad (desktop control
+  panel) and hanvgamepad (CLI) sharing a single self-contained .NET 10
+  runtime under /opt/HanVGamepad, with automatic uinput udev permissions.
+
+%description -l zh_CN
+HanVGamepad 可将任意智能手机的浏览器变成低延迟 PC 虚拟手柄。手机与电脑处于
+同一 Wi-Fi / 局域网时，扫码即可通过 Linux uinput 内核接口映射为原生 Xbox 360
+虚拟手柄，无需在手机端安装任何 App。
+
+主要特性：
+- 零安装手机端：支持 iOS Safari、Android Chrome 及主流浏览器，扫码即连。
+- 超低延迟传输：基于 SignalR 信令与 WebRTC DataChannel，局域网延迟 < 30ms。
+- 多人同乐槽位：默认 4 槽位，Linux 下最多可扩展至 16 个虚拟手柄，支持断线
+  槽位记忆与访问密码保护。
+- 可定制触控布局：按键位置自由拖拽，支持摇杆/按键灵敏度调节、全屏模式以及
+  简体中文 / English / العربية 三语界面。
+- 桌面与命令行双形态：内置桌面管理面板（HanVGamepad）与无头命令行服务
+  （hanvgamepad），共享 /opt/HanVGamepad 下的自包含 .NET 10 运行时，并自动
+  配置 uinput 内核模块加载与普通用户 udev 权限。
+
+%prep
+# Nothing to unpack; artifacts are staged by linux-build.sh.
+
+%build
+# Pre-built in the unified upstream directory @STAGE_DIR@.
+
+%install
+rm -rf "%{buildroot}"
+
+# 1. Unified application tree
+install -d -m 0755 "%{buildroot}/opt/HanVGamepad"
+cp -a "@STAGE_DIR@/." "%{buildroot}/opt/HanVGamepad/"
+chmod 0755 "%{buildroot}/opt/HanVGamepad/HanVGamepad.Desktop"
+chmod 0755 "%{buildroot}/opt/HanVGamepad/hanvgamepad"
+
+# 2. Entry wrappers
+install -d -m 0755 "%{buildroot}/usr/bin"
+cat > "%{buildroot}/usr/bin/HanVGamepad" <<'EOF'
+#!/bin/sh
+exec /opt/HanVGamepad/HanVGamepad.Desktop "$@"
+EOF
+chmod 0755 "%{buildroot}/usr/bin/HanVGamepad"
+
+cat > "%{buildroot}/usr/bin/hanvgamepad" <<'EOF'
+#!/bin/sh
+exec /opt/HanVGamepad/hanvgamepad "$@"
+EOF
+chmod 0755 "%{buildroot}/usr/bin/hanvgamepad"
+
+# 3. Desktop Entry and AppStream metadata
+install -d -m 0755 "%{buildroot}/usr/share/applications"
+install -m 0644 "@PACKAGING_DIR@/linux/hanvgamepad.desktop" \
+    "%{buildroot}/usr/share/applications/hanvgamepad.desktop"
+
+install -d -m 0755 "%{buildroot}/usr/share/metainfo"
+install -m 0644 "%{_sourcedir}/io.github.lanzeweie.hanvgamepad.metainfo.xml" \
+    "%{buildroot}/usr/share/metainfo/io.github.lanzeweie.hanvgamepad.metainfo.xml"
+
+# 4. All 13 standard hicolor PNG icon sizes
+for size in 16 22 24 32 36 48 64 72 96 128 192 256 512; do
+    install -d -m 0755 "%{buildroot}/usr/share/icons/hicolor/${size}x${size}/apps"
+    install -m 0644 "@PACKAGING_DIR@/icons/hicolor/${size}x${size}/apps/HanVGamepad.png" \
+        "%{buildroot}/usr/share/icons/hicolor/${size}x${size}/apps/HanVGamepad.png"
+done
+
+# 5. udev rule and modules-load configuration
+install -d -m 0755 "%{buildroot}/usr/lib/udev/rules.d"
+install -m 0644 "@PACKAGING_DIR@/linux/60-hanvgamepad.rules" \
+    "%{buildroot}/usr/lib/udev/rules.d/60-hanvgamepad.rules"
+
+install -d -m 0755 "%{buildroot}/usr/lib/modules-load.d"
+install -m 0644 "@PACKAGING_DIR@/linux/hanvgamepad.conf" \
+    "%{buildroot}/usr/lib/modules-load.d/hanvgamepad.conf"
+
+# 6. License notices
+install -d -m 0755 "%{buildroot}/usr/share/licenses/hanvgamepad"
+if [ -f "@STAGE_DIR@/LICENSE" ]; then
+    install -m 0644 "@STAGE_DIR@/LICENSE" "%{buildroot}/usr/share/licenses/hanvgamepad/LICENSE"
+fi
+if [ -f "@STAGE_DIR@/LICENSE-ORIGINAL" ]; then
+    install -m 0644 "@STAGE_DIR@/LICENSE-ORIGINAL" "%{buildroot}/usr/share/licenses/hanvgamepad/LICENSE-ORIGINAL"
+fi
+
+%post
+modprobe uinput 2>/dev/null || true
+udevadm control --reload-rules 2>/dev/null || true
+udevadm trigger --subsystem-match=misc --sysname-match=uinput 2>/dev/null || true
+gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+update-desktop-database -q /usr/share/applications 2>/dev/null || true
+
+%postun
+if [ "$1" -eq 0 ]; then
+    udevadm control --reload-rules 2>/dev/null || true
+    udevadm trigger --subsystem-match=misc --sysname-match=uinput 2>/dev/null || true
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+    update-desktop-database -q /usr/share/applications 2>/dev/null || true
+fi
+
+%files
+%license /usr/share/licenses/hanvgamepad/LICENSE
+%license /usr/share/licenses/hanvgamepad/LICENSE-ORIGINAL
+/opt/HanVGamepad/
+/usr/bin/HanVGamepad
+/usr/bin/hanvgamepad
+/usr/share/applications/hanvgamepad.desktop
+/usr/share/metainfo/io.github.lanzeweie.hanvgamepad.metainfo.xml
+/usr/share/icons/hicolor/16x16/apps/HanVGamepad.png
+/usr/share/icons/hicolor/22x22/apps/HanVGamepad.png
+/usr/share/icons/hicolor/24x24/apps/HanVGamepad.png
+/usr/share/icons/hicolor/32x32/apps/HanVGamepad.png
+/usr/share/icons/hicolor/36x36/apps/HanVGamepad.png
+/usr/share/icons/hicolor/48x48/apps/HanVGamepad.png
+/usr/share/icons/hicolor/64x64/apps/HanVGamepad.png
+/usr/share/icons/hicolor/72x72/apps/HanVGamepad.png
+/usr/share/icons/hicolor/96x96/apps/HanVGamepad.png
+/usr/share/icons/hicolor/128x128/apps/HanVGamepad.png
+/usr/share/icons/hicolor/192x192/apps/HanVGamepad.png
+/usr/share/icons/hicolor/256x256/apps/HanVGamepad.png
+/usr/share/icons/hicolor/512x512/apps/HanVGamepad.png
+/usr/lib/udev/rules.d/60-hanvgamepad.rules
+/usr/lib/modules-load.d/hanvgamepad.conf

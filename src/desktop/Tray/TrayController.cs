@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using HanVGamepad.Desktop.Services;
+using System.Diagnostics;
 
 namespace HanVGamepad.Desktop.Tray
 {
@@ -72,6 +73,91 @@ namespace HanVGamepad.Desktop.Tray
         {
             // Avalonia 托盘气泡在 Windows 上走 Shell_NotifyIcon；方向标记保证阿语排版。
             _trayIcon.ToolTipText = Strings.WithDirectionMarks(title, language);
+
+            if (OperatingSystem.IsLinux())
+            {
+                TryNotifySend(title, message);
+            }
+        }
+
+        /// <summary>
+        /// Linux 会话是否提供 StatusNotifierWatcher 托盘宿主（KDE / 装了 AppIndicator 的 GNOME 等）。
+        /// 探测失败或超时按“无托盘”处理，宁可让窗口正常退出，也不要把进程藏进黑洞。
+        /// </summary>
+        public static bool IsLinuxTrayHostAvailable()
+        {
+            if (!OperatingSystem.IsLinux())
+            {
+                return false;
+            }
+
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "dbus-send",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    CreateNoWindow = true
+                };
+                psi.ArgumentList.Add("--session");
+                psi.ArgumentList.Add("--dest=org.freedesktop.DBus");
+                psi.ArgumentList.Add("--type=method_call");
+                psi.ArgumentList.Add("--print-reply");
+                psi.ArgumentList.Add("/org/freedesktop/DBus");
+                psi.ArgumentList.Add("org.freedesktop.DBus.NameHasOwner");
+                psi.ArgumentList.Add("string:org.kde.StatusNotifierWatcher");
+
+                using Process? process = Process.Start(psi);
+                if (process is null)
+                {
+                    return false;
+                }
+
+                if (!process.WaitForExit(800))
+                {
+                    try
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                    catch
+                    {
+                    }
+
+                    return false;
+                }
+
+                string output = process.StandardOutput.ReadToEnd();
+                return process.ExitCode == 0 &&
+                    output.Contains("boolean true", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool TryNotifySend(string title, string message)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "notify-send",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                psi.ArgumentList.Add("--app-name=HanVGamepad");
+                psi.ArgumentList.Add(title);
+                psi.ArgumentList.Add(message);
+
+                using Process? process = Process.Start(psi);
+                return process is not null;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public void Dispose()

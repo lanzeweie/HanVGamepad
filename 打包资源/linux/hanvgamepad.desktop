@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=HanVGamepad
+GenericName=Virtual Gamepad Host
+GenericName[zh_CN]=虚拟手柄服务端
+Comment=Turn any smartphone browser into a virtual PC controller with low latency
+Comment[zh_CN]=把智能手机浏览器变成低延迟 PC 虚拟手柄
+Exec=/usr/bin/HanVGamepad %U
+Icon=HanVGamepad
+Terminal=false
+Categories=Utility;Game;Network;
+Keywords=gamepad;controller;xbox;joystick;webrtc;手柄;虚拟手柄;
+StartupNotify=true
+StartupWMClass=HanVGamepad

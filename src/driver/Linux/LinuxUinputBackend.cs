@@ -43,7 +43,7 @@ namespace HanVGamepad.Driver.Linux
                 throw errno switch
                 {
                     13 => new UnauthorizedAccessException(
-                        "Permission denied opening /dev/uinput. Add your user to the 'input' group or configure the udev rule (see docs/driver-setup/linux-uinput.md)."),
+                        "Permission denied opening /dev/uinput. Configure uinput permissions in the app's Driver panel or run 'hanvgamepad driver install'."),
                     2 => new FileNotFoundException(
                         "/dev/uinput does not exist. Load the kernel module first: sudo modprobe uinput"),
                     _ => new Win32Exception(errno, $"Failed to open {UinputDevicePath} (errno {errno}).")

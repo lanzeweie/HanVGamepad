@@ -88,7 +88,7 @@ namespace HanVGamepad.Driver.Linux
 
                 if (report.LeftY != _lastLeftY)
                 {
-                    events.Add(InputEvent.Abs(ABS_Y, report.LeftY));
+                    events.Add(InputEvent.Abs(ABS_Y, InvertAxisY(report.LeftY)));
                 }
 
                 if (report.RightX != _lastRightX)
@@ -98,7 +98,7 @@ namespace HanVGamepad.Driver.Linux
 
                 if (report.RightY != _lastRightY)
                 {
-                    events.Add(InputEvent.Abs(ABS_RY, report.RightY));
+                    events.Add(InputEvent.Abs(ABS_RY, InvertAxisY(report.RightY)));
                 }
 
                 // 扳机差异。
@@ -187,6 +187,13 @@ namespace HanVGamepad.Driver.Linux
                 }
             }
         }
+
+        /// <summary>
+        /// 前端按 XInput 约定发送（上 +32767 / 下 -32768），Linux evdev xpad 约定上负下正，需取反。
+        /// short.MinValue(-32768) 取反会溢出 short，需钳位到 short.MaxValue(32767)。
+        /// </summary>
+        private static int InvertAxisY(short value) =>
+            value == short.MinValue ? short.MaxValue : -value;
 
         private static bool Has(uint buttons, PadButtons flag) => (buttons & (uint)flag) != 0;
     }

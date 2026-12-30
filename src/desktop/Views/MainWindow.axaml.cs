@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HanVGamepad.Desktop.Services;
+using HanVGamepad.Desktop.Tray;
 using HanVGamepad.Desktop.ViewModels;
 using System.Runtime.InteropServices;
 
@@ -208,6 +209,18 @@ namespace HanVGamepad.Desktop.Views
             // 用户点 × ：只是收进托盘，服务继续跑。用系统通知告诉用户窗口去哪了。
             if (!_allowClose && e.CloseReason == WindowCloseReason.WindowClosing)
             {
+                // GNOME 默认没有 StatusNotifierWatcher：藏起来就再也找不回来，直接正常退出。
+                if (OperatingSystem.IsLinux() && !TrayController.IsLinuxTrayHostAvailable())
+                {
+                    e.Cancel = true;
+                    if (!_exiting)
+                    {
+                        await ExitAfterShutdownAsync();
+                    }
+
+                    return;
+                }
+
                 e.Cancel = true;
                 Hide();
 

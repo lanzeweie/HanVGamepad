@@ -20,6 +20,7 @@ namespace HanVGamepad.Desktop
     {
         private MainViewModel? _mainViewModel;
         private TrayController? _tray;
+        private LinuxSingleInstance? _singleInstance;
 
         public override void Initialize()
         {
@@ -66,17 +67,22 @@ namespace HanVGamepad.Desktop
 
                 // 托盘：点 × 收进托盘，服务继续运行；托盘菜单「退出」才真退。
                 _tray = new TrayController(settings.Language);
-                _tray.ShowRequested += () => Dispatcher.UIThread.Post(() =>
-                {
-                    mainWindow.Show();
-                    mainWindow.WindowState = WindowState.Normal;
-                    mainWindow.Activate();
-                    _mainViewModel.Refresh();
-                });
+                _tray.ShowRequested += () =>
+                    Dispatcher.UIThread.Post(() => BringMainWindowToFront(mainWindow));
                 _tray.ExitRequested += () => Dispatcher.UIThread.Post(mainWindow.CloseFromTray);
 
                 mainWindow.MinimizedToTray += (title, text) =>
                     _tray.ShowMinimizedHint(title, text, settings.Language);
+
+                // 第二个实例通过 Unix Domain Socket 发来 SHOW：在 UI 线程把已有窗口捞回前台。
+                _singleInstance = LinuxSingleInstance.Current;
+                if (_singleInstance is not null)
+                {
+                    _singleInstance.ShowRequested += () =>
+                        Dispatcher.UIThread.Post(() => BringMainWindowToFront(mainWindow));
+                }
+
+                desktop.Exit += (_, _) => DisposeSingleInstance();
             }
 
             base.OnFrameworkInitializationCompleted();
@@ -109,6 +115,39 @@ namespace HanVGamepad.Desktop
             _tray?.Dispose();
             _tray = null;
             _mainViewModel?.Shutdown();
+            DisposeSingleInstance();
+        }
+
+        private void DisposeSingleInstance()
+        {
+            _singleInstance?.Dispose();
+            _singleInstance = null;
+        }
+
+        private void BringMainWindowToFront(MainWindow mainWindow)
+        {
+            mainWindow.Show();
+            mainWindow.WindowState = WindowState.Normal;
+            mainWindow.Activate();
+            _mainViewModel?.Refresh();
+
+            if (!OperatingSystem.IsLinux())
+            {
+                return;
+            }
+
+            // X11/Wayland 下部分窗口管理器不认首次 Activate，短暂置顶再恢复。
+            mainWindow.Topmost = true;
+            DispatcherTimer.RunOnce(() =>
+            {
+                try
+                {
+                    mainWindow.Topmost = false;
+                }
+                catch
+                {
+                }
+            }, TimeSpan.FromMilliseconds(150));
         }
     }
 }

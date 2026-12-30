@@ -26,7 +26,7 @@ namespace HanVGamepad.Driver.Linux
         internal const ushort BTN_WEST = 0x134;  // Y
         internal const ushort BTN_TL = 0x136;    // LB
         internal const ushort BTN_TR = 0x137;    // RB
-        internal const ushort BTN_SELECT = 0x132;// Back
+        internal const ushort BTN_SELECT = 0x13A;// Back (linux/input-event-codes.h)
         internal const ushort BTN_START = 0x13B; // Start
         internal const ushort BTN_MODE = 0x13C;  // Guide
         internal const ushort BTN_THUMBL = 0x13D;// LS

@@ -1,0 +1,18 @@
+# Optional reference systemd unit for headless HanVGamepad deployments.
+# Adjust User/Group and port as needed before enabling.
+[Unit]
+Description=HanVGamepad virtual gamepad service (headless)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/HanVGamepad/hanvgamepad start --port 5000
+Restart=on-failure
+RestartSec=5
+# Runs unprivileged; uinput access is granted via 60-hanvgamepad.rules and the input group.
+User=hanvgamepad
+Group=input
+WorkingDirectory=/opt/HanVGamepad
+
+[Install]
+WantedBy=multi-user.target

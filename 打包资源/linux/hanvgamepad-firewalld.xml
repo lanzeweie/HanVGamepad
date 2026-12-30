@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional firewalld service definition reference for HanVGamepad (TCP 5000).
+     Copy to /etc/firewalld/services/hanvgamepad.xml, reload firewalld,
+     and permanently enable the hanvgamepad service. -->
+<service>
+  <short>HanVGamepad</short>
+  <description>HanVGamepad local network HTTP and SignalR server for smartphone browser controllers.</description>
+  <port protocol="tcp" port="5000"/>
+</service>

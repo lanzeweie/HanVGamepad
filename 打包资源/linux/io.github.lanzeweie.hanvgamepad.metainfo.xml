@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.lanzeweie.hanvgamepad</id>
+
+  <name>HanVGamepad</name>
+  <name xml:lang="zh-CN">HanVGamepad 虚拟手柄</name>
+
+  <summary>Turn any smartphone browser into a low-latency PC virtual gamepad</summary>
+  <summary xml:lang="zh-CN">将智能手机浏览器变成低延迟 PC 虚拟手柄</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://polyformproject.org/licenses/noncommercial/1.0.0</project_license>
+
+  <developer id="io.github.lanzeweie">
+    <name>涵涵大王 (lanzeweie)</name>
+  </developer>
+
+  <description>
+    <p>
+      HanVGamepad turns any smartphone browser into a responsive, low-latency virtual PC gamepad over your local network via Linux uinput — no mobile app required.
+    </p>
+    <p xml:lang="zh-CN">
+      HanVGamepad 可将任意智能手机的浏览器变成低延迟 PC 虚拟手柄。手机与电脑处于同一局域网时，扫码即可通过 Linux uinput 映射为原生 Xbox 360 虚拟手柄，无需在手机端安装任何 App。
+    </p>
+    <ul>
+      <li>Zero-install mobile client for iOS Safari, Android Chrome, and modern browsers</li>
+      <li xml:lang="zh-CN">零安装手机端：支持 iOS Safari、Android Chrome 及主流浏览器，扫码即连</li>
+      <li>Low-latency input over SignalR signaling and WebRTC DataChannel (&lt; 30 ms on LAN)</li>
+      <li xml:lang="zh-CN">超低延迟传输：基于 SignalR 信令与 WebRTC DataChannel，局域网延迟 &lt; 30ms</li>
+      <li>4 default player slots, expandable up to 16 virtual Xbox 360 controllers on Linux, with disconnect slot memory and password protection</li>
+      <li xml:lang="zh-CN">多人同乐槽位：默认 4 槽位，Linux 下最多可扩展至 16 个虚拟手柄，支持断线槽位记忆与密码保护</li>
+      <li>Customizable on-screen touch layout, sensitivity tuning, and Chinese / English / Arabic interface</li>
+      <li xml:lang="zh-CN">可定制触控布局：支持自由拖拽按键、灵敏度调节与中/英/阿三语界面</li>
+      <li>Includes both the desktop control panel (HanVGamepad) and headless CLI (hanvgamepad) with automatic uinput permissions</li>
+      <li xml:lang="zh-CN">内置桌面管理面板（HanVGamepad）与无头命令行（hanvgamepad），安装即自动配置 uinput 权限</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">hanvgamepad.desktop</launchable>
+
+  <icon type="stock">HanVGamepad</icon>
+
+  <categories>
+    <category>Utility</category>
+    <category>Game</category>
+    <category>Network</category>
+  </categories>
+
+  <url type="homepage">https://github.com/lanzeweie/HanVGamepad</url>
+  <url type="bugtracker">https://github.com/lanzeweie/HanVGamepad/issues</url>
+
+  <provides>
+    <binary>HanVGamepad</binary>
+    <binary>hanvgamepad</binary>
+  </provides>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="@VERSION@" date="@DATE@" />
+  </releases>
+</component>

@@ -13,7 +13,7 @@ namespace HanVGamepad.Driver.Linux
     {
         private const string SetupScriptPath = "/tmp/hanvgamepad_setup.sh";
         private const string TeardownScriptPath = "/tmp/hanvgamepad_teardown.sh";
-        private const string UdevRulePath = "/etc/udev/rules.d/99-hanvgamepad.rules";
+        private const string UdevRulePath = "/etc/udev/rules.d/60-hanvgamepad.rules";
         private const string ModulesLoadPath = "/etc/modules-load.d/hanvgamepad.conf";
         private const string UdevRuleContent =
             "KERNEL==\"uinput\", SUBSYSTEM==\"misc\", OPTIONS+=\"static_node=uinput\", TAG+=\"uaccess\", GROUP=\"input\", MODE=\"0660\"\n";
@@ -204,7 +204,7 @@ namespace HanVGamepad.Driver.Linux
                 "fi\n\n" +
                 "# 4. Reload udev rules.\n" +
                 "udevadm control --reload-rules\n" +
-                "udevadm trigger\n\n" +
+                "udevadm trigger --subsystem-match=misc --sysname-match=uinput\n\n" +
                 "echo 'Done. Log out and back in for the group change to take effect.'\n";
         }
 
@@ -217,7 +217,7 @@ namespace HanVGamepad.Driver.Linux
                 "rm -f " + UdevRulePath + "\n" +
                 "rm -f " + ModulesLoadPath + "\n" +
                 "udevadm control --reload-rules\n" +
-                "udevadm trigger\n" +
+                "udevadm trigger --subsystem-match=misc --sysname-match=uinput\n" +
                 "echo 'HanVGamepad uinput configuration removed.'\n";
         }
 
@@ -230,7 +230,7 @@ namespace HanVGamepad.Driver.Linux
                 "  sudo tee " + UdevRulePath + " <<'EOF'\n" +
                 "  " + UdevRuleContent.TrimEnd() + "\n" +
                 "  EOF\n" +
-                "  sudo udevadm control --reload-rules && sudo udevadm trigger\n" +
+                "  sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=misc --sysname-match=uinput\n" +
                 "  sudo usermod -aG input $USER    # then log out and back in";
         }
 

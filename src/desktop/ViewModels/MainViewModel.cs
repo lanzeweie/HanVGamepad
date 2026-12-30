@@ -21,6 +21,8 @@ namespace HanVGamepad.Desktop.ViewModels
     public sealed partial class MainViewModel : ObservableObject
     {
         private const string KickReason = "kicked_by_admin";
+        private const string LinuxSetupScriptPath = "/tmp/hanvgamepad_setup.sh";
+        private const string LinuxSetupCommand = "sudo bash " + LinuxSetupScriptPath;
 
         private readonly ServerRunner _server;
         private readonly IDriverManager _driverManager;
@@ -91,6 +93,11 @@ namespace HanVGamepad.Desktop.ViewModels
 
         [ObservableProperty]
         private bool _driverBusy;
+
+        // 默认 Ok 避免权限正常的 Linux 启动瞬间闪现配置按钮；InitializeAsync 会刷新为真实状态。
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanInstallDriver))]
+        private DriverPermissionState _driverPermission = DriverPermissionState.Ok;
 
         /// <summary>系统里已连接的真实手柄数量（不含本程序创建的虚拟手柄）。</summary>
         [ObservableProperty]
@@ -266,7 +273,10 @@ namespace HanVGamepad.Desktop.ViewModels
         public string DriverSectionText => Strings.T(Language, "driver.section");
         public string DriverStatusLabel => Strings.T(Language, "driver.status");
         public string DriverInstallText => Strings.T(
-            Language, OperatingSystem.IsMacOS() ? "driver.installOjd" : "driver.install");
+            Language,
+            OperatingSystem.IsMacOS() ? "driver.installOjd"
+            : OperatingSystem.IsLinux() ? "driver.configureUinput"
+            : "driver.install");
         public string DriverUninstallText => Strings.T(Language, "driver.uninstall");
         public string DriverRefreshText => Strings.T(Language, "driver.refresh");
 
@@ -507,13 +517,13 @@ namespace HanVGamepad.Desktop.ViewModels
         }
 
         /// <summary>
-        /// 启动前的驱动门槛：固定 4 路的平台都得先有「虚拟手柄发布层」——
-        /// Windows 是 ViGEmBus，macOS 是 OpenJoystickDriver。便携平台用内核自带的 uinput，不拦启动。
+        /// 启动前的驱动门槛：
+        /// Windows 检查 ViGEmBus，macOS 检查 OpenJoystickDriver，Linux 检查 /dev/uinput 权限与模块状态。
         /// 返回 false = 别启动（用户取消 / 处理完仍不可用）。
         /// </summary>
         private async Task<bool> EnsureDriverReadyAsync()
         {
-            if (!CanInstallDriver)
+            if (!OperatingSystem.IsLinux() && !CanInstallDriver)
             {
                 return true;
             }
@@ -526,16 +536,22 @@ namespace HanVGamepad.Desktop.ViewModels
 
             // Windows：未安装问装不装，装了但不可用（服务没起 / 权限不足）问要不要重装。
             // macOS：未安装打开 OJD 下载页，装了但服务没跑就代为拉起它的 service —— 措辞必须跟着动作变。
+            // Linux：/dev/uinput 权限不足或模块未加载时弹窗引导配置，避免放行后启动失败。
             bool macOS = OperatingSystem.IsMacOS();
+            bool linux = OperatingSystem.IsLinux();
 
-            string titleKey = macOS ? "dialog.ojdRequired.title" : "dialog.driverRequired.title";
+            string titleKey = macOS ? "dialog.ojdRequired.title"
+                : linux ? "dialog.uinputRequired.title"
+                : "dialog.driverRequired.title";
 
             string messageKey = macOS
                 ? (status.IsInstalled ? "dialog.ojdNotRunning.text" : "dialog.ojdRequired.text")
+                : linux ? "dialog.uinputRequired.text"
                 : (status.IsInstalled ? "dialog.driverUnusable.text" : "dialog.driverRequired.text");
 
             string actionKey = macOS
                 ? (status.IsInstalled ? "dialog.ojd.action.start" : "dialog.ojd.action.install")
+                : linux ? "dialog.uinputRequired.action"
                 : "dialog.driverRequired.install";
 
             bool proceed = await HanVGamepad.Desktop.Views.ConfirmDialog.ShowAsync(
@@ -551,7 +567,6 @@ namespace HanVGamepad.Desktop.ViewModels
             }
 
             await InstallDriverAsync();
-            await RefreshDriverStatusAsync();
 
             DriverStatus after = await _driverManager.GetStatusAsync();
             return after.IsInstalled && after.Permission == DriverPermissionState.Ok;
@@ -872,10 +887,14 @@ namespace HanVGamepad.Desktop.ViewModels
         public bool CanManageDriver => OperatingSystem.IsWindows();
 
         /// <summary>
-        /// 能执行「安装」动作的平台：Windows 装 ViGEmBus；macOS 只能引导安装 OpenJoystickDriver
-        /// （macOS 的虚拟 HID 需要 Apple 受限 entitlement，第三方程序不能自带）。
+        /// 能执行「安装 / 配置」动作的平台：
+        /// Windows 装 ViGEmBus；macOS 引导安装 OpenJoystickDriver；
+        /// Linux 仅在 uinput 权限非 Ok 时显示配置入口。
         /// </summary>
-        public bool CanInstallDriver => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+        public bool CanInstallDriver =>
+            OperatingSystem.IsWindows()
+            || OperatingSystem.IsMacOS()
+            || (OperatingSystem.IsLinux() && DriverPermission != DriverPermissionState.Ok);
 
         [RelayCommand]
         private async Task RefreshDriverStatusAsync()
@@ -883,6 +902,7 @@ namespace HanVGamepad.Desktop.ViewModels
             try
             {
                 DriverStatus status = await _driverManager.GetStatusAsync();
+                DriverPermission = status.Permission;
 
                 DriverStatusText = CanManageDriver
                     ? (status.IsInstalled
@@ -922,6 +942,7 @@ namespace HanVGamepad.Desktop.ViewModels
             }
             catch (Exception ex)
             {
+                DriverPermission = DriverPermissionState.Unknown;
                 DriverStatusText = Strings.T(Language, "driver.notInstalled");
                 DriverDetailText = string.Empty;
                 DriverDiagnostic = ex.Message;
@@ -939,6 +960,7 @@ namespace HanVGamepad.Desktop.ViewModels
             }
 
             DriverBusy = true;
+            string? linuxDiagnosticOverride = null;
             try
             {
                 var progress = new Progress<string>(message =>
@@ -955,12 +977,20 @@ namespace HanVGamepad.Desktop.ViewModels
                     // macOS 的「安装」只是打开 OJD 下载页或拉起它的服务，没就绪不等于出错。
                     ShowToast("driver.ojdNotReady", "warn");
                 }
+                else if (OperatingSystem.IsLinux()
+                    && result.ErrorMessage?.Contains(LinuxSetupScriptPath, StringComparison.Ordinal) == true)
+                {
+                    // Linux 不代跑 sudo：脚本已生成，复制命令并明确提示用户在终端执行。
+                    await TryCopyToClipboardAsync(LinuxSetupCommand);
+                    ShowToast("driver.uinputScriptReady", "warn", LinuxSetupCommand);
+                    linuxDiagnosticOverride = Strings.T(Language, "driver.uinputScriptReady", LinuxSetupCommand);
+                }
                 else
                 {
                     ShowToast("driver.installFailed", "error", result.ErrorMessage ?? "");
                 }
 
-                DriverDiagnostic = result.ErrorMessage ?? DriverDiagnostic;
+                DriverDiagnostic = linuxDiagnosticOverride ?? result.ErrorMessage ?? DriverDiagnostic;
             }
             catch (Exception ex)
             {
@@ -970,6 +1000,26 @@ namespace HanVGamepad.Desktop.ViewModels
             {
                 DriverBusy = false;
                 await RefreshDriverStatusAsync();
+                if (linuxDiagnosticOverride != null && DriverPermission != DriverPermissionState.Ok)
+                {
+                    DriverDiagnostic = linuxDiagnosticOverride;
+                }
+            }
+        }
+
+        private static async Task TryCopyToClipboardAsync(string text)
+        {
+            try
+            {
+                var clipboard = GetMainWindow()?.Clipboard;
+                if (clipboard != null)
+                {
+                    await clipboard.SetTextAsync(text);
+                }
+            }
+            catch
+            {
+                // 剪贴板不可用时忽略，提示文本与诊断行仍会完整给出终端命令。
             }
         }
 
